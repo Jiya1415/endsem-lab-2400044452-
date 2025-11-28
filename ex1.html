@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Attendance App</title>
+
+  <!-- Tailwind CDN for quick styling (optional) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style> body { background:#f3f4f6; } </style>
+</head>
+<body>
+  <div id="root" class="p-6"></div>
+
+  <!-- React + ReactDOM (UMD builds) -->
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+
+  <!-- Babel standalone to transpile JSX in the browser (development only) -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- App (transpiled by Babel in browser) -->
+  <script type="text/babel">
+    const { useReducer, useMemo, useState } = React;
+
+    const initialStudents = [
+      { id: 1, name: "Asha Rao", group: "Marketing" },
+      { id: 2, name: "Rohan Kumar", group: "Marketing" },
+      { id: 3, name: "Priya Singh", group: "Engineering" },
+      { id: 4, name: "Arjun Patel", group: "Design" },
+      { id: 5, name: "Neha Verma", group: "Marketing" },
+    ];
+
+    function reducer(state, action) {
+      switch (action.type) {
+        case "SET_STATUS": {
+          const { id, status } = action.payload;
+          return { ...state, attendance: { ...state.attendance, [id]: status } };
+        }
+        case "BULK_SET_BY_GROUP": {
+          const { group, status } = action.payload;
+          const newAttendance = { ...state.attendance };
+          state.students
+            .filter((s) => s.group === group)
+            .forEach((s) => (newAttendance[s.id] = status));
+          return { ...state, attendance: newAttendance };
+        }
+        case "SET_ALL": {
+          const { status } = action.payload;
+          const newAttendance = {};
+          state.students.forEach((s) => (newAttendance[s.id] = status));
+          return { ...state, attendance: newAttendance };
+        }
+        case "RESET":
+          return { ...state, attendance: {} };
+        case "ADD_STUDENT": {
+          const { name, group } = action.payload;
+          const newId = Math.max(0, ...state.students.map((s) => s.id)) + 1;
+          return { ...state, students: [...state.students, { id: newId, name, group }] };
+        }
+        default:
+          return state;
+      }
+    }
+
+    function App() {
+      const [state, dispatch] = useReducer(reducer, { students: initialStudents, attendance: {} });
+      const [newName, setNewName] = useState("");
+      const [newGroup, setNewGroup] = useState("");
+
+      const groups = useMemo(() => Array.from(new Set(state.students.map((s) => s.group))), [state.students]);
+
+      const presentList = state.students.filter((s) => state.attendance[s.id] === "present");
+      const absentList = state.students.filter((s) => state.attendance[s.id] === "absent");
+
+      function addStudent(e) {
+        e.preventDefault();
+        if (!newName.trim() || !newGroup.trim()) return;
+        dispatch({ type: "ADD_STUDENT", payload: { name: newName.trim(), group: newGroup.trim() } });
+        setNewName(""); setNewGroup("");
+      }
+
+      return (
+        <div className="max-w-4xl mx-auto">
+          <h1 className="text-3xl font-bold mb-5">Attendance Manager</h1>
+
+          <div className="flex gap-3 mb-4">
+            <button className="px-4 py-2 bg-green-600 text-white rounded"
+              onClick={() => dispatch({ type: "SET_ALL", payload: { status: "present" } })}>
+              Mark All Present
+            </button>
+            <button className="px-4 py-2 bg-red-600 text-white rounded"
+              onClick={() => dispatch({ type: "SET_ALL", payload: { status: "absent" } })}>
+              Mark All Absent
+            </button>
+            <button className="px-4 py-2 bg-gray-400 rounded"
+              onClick={() => dispatch({ type: "RESET" })}>
+              Reset
+            </button>
+          </div>
+
+          <div className="mb-4">
+            <h2 className="font-semibold mb-2">Bulk by Group</h2>
+            <div className="flex gap-4 flex-wrap">
+              {groups.map((g) => (
+                <div key={g} className="flex gap-2 items-center">
+                  <span className="font-medium">{g}</span>
+                  <button className="px-2 py-1 bg-green-500 text-white rounded"
+                    onClick={() => dispatch({ type: "BULK_SET_BY_GROUP", payload: { group: g, status: "present" } })}>
+                    Present
+                  </button>
+                  <button className="px-2 py-1 bg-red-500 text-white rounded"
+                    onClick={() => dispatch({ type: "BULK_SET_BY_GROUP", payload: { group: g, status: "absent" } })}>
+                    Absent
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <form className="flex gap-2 mb-4" onSubmit={addStudent}>
+            <input className="border px-2 py-1 rounded flex-1" placeholder="Student name"
+              value={newName} onChange={(e) => setNewName(e.target.value)} />
+            <input className="border px-2 py-1 rounded w-40" placeholder="Group"
+              value={newGroup} onChange={(e) => setNewGroup(e.target.value)} />
+            <button className="px-4 py-2 bg-blue-600 text-white rounded">Add</button>
+          </form>
+
+          <table className="w-full bg-white shadow rounded">
+            <thead className="bg-gray-100">
+              <tr>
+                <th className="p-2 text-left">#</th>
+                <th className="p-2 text-left">Name</th>
+                <th className="p-2 text-left">Group</th>
+                <th className="p-2 text-left">Status</th>
+                <th className="p-2 text-left">Actions</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {state.students.map((s, i) => (
+                <tr key={s.id} className="border-t">
+                  <td className="p-2">{i + 1}</td>
+                  <td className="p-2">{s.name}</td>
+                  <td className="p-2">{s.group}</td>
+                  <td className="p-2">{state.attendance[s.id] || "—"}</td>
+                  <td className="p-2 flex gap-2">
+                    <button
+                      className="px-2 py-1 bg-green-500 text-white rounded"
+                      onClick={() => dispatch({ type: "SET_STATUS", payload: { id: s.id, status: "present" } })}
+                    >Present</button>
+
+                    <button
+                      className="px-2 py-1 bg-red-500 text-white rounded"
+                      onClick={() => dispatch({ type: "SET_STATUS", payload: { id: s.id, status: "absent" } })}
+                    >Absent</button>
+
+                    <button
+                      className="px-2 py-1 bg-gray-300 rounded"
+                      onClick={() => dispatch({ type: "SET_STATUS", payload: { id: s.id, status: null } })}
+                    >Clear</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <div className="mt-6 bg-white p-4 rounded shadow">
+            <h2 className="text-xl font-bold mb-3">Final Attendance Summary</h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+              <div className="p-4 bg-white rounded shadow">
+                <div className="text-sm text-gray-500">Present</div>
+                <div className="text-2xl font-bold">{presentList.length}</div>
+              </div>
+              <div className="p-4 bg-white rounded shadow">
+                <div className="text-sm text-gray-500">Absent</div>
+                <div className="text-2xl font-bold">{absentList.length}</div>
+              </div>
+              <div className="p-4 bg-white rounded shadow">
+                <div className="text-sm text-gray-500">Total Students</div>
+                <div className="text-2xl font-bold">{state.students.length}</div>
+              </div>
+            </div>
+
+            <h3 className="font-medium mb-2">Present List</h3>
+            {presentList.length ? <ol className="list-decimal pl-6 mb-4">
+              {presentList.map(p => <li key={p.id}>{p.name} <span className="text-xs text-gray-500">({p.group})</span></li>)}
+            </ol> : <div className="text-sm text-gray-500 mb-4">No one marked present yet.</div>}
+
+            <h3 className="font-medium mb-2">Absent List</h3>
+            {absentList.length ? <ol className="list-decimal pl-6">
+              {absentList.map(p => <li key={p.id}>{p.name} <span className="text-xs text-gray-500">({p.group})</span></li>)}
+            </ol> : <div className="text-sm text-gray-500">No one marked absent yet.</div>}
+          </div>
+        </div>
+      );
+    }
+
+    // Mount the app
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
